@@ -1013,39 +1013,37 @@ function openBrowser(){
     return "";
   }
 
-  // DuckDuckGo Instant Answers: limited public answers, not a full web index.
+  // Buscador de internet SN UPO
   function showResults(query, tab){
-    const panel=document.createElement("div");
-    panel.style.cssText="padding:24px;max-width:900px;margin:auto;font:16px system-ui;color:#f1efff;background:#171329;min-height:100%;overflow:auto;box-sizing:border-box";
-    const heading=document.createElement("h2");heading.textContent="🦆 Resultados de internet";
-    const term=document.createElement("p");term.textContent=query;
-    const status=document.createElement("p");status.textContent="Buscando…";
+    const panel=document.createElement('div');
+    panel.style.cssText='padding:24px;max-width:950px;margin:auto;font-family:Arial,sans-serif;color:#f1efff;background:#171329;min-height:100%;box-sizing:border-box';
+    const heading=document.createElement('h2');heading.textContent='🌐 SN UPO Search';
+    const term=document.createElement('p');term.textContent=query;term.style.color='#bca8ff';
+    const status=document.createElement('p');status.textContent='🔎 Buscando en internet...';
     panel.append(heading,term,status);viewport.appendChild(panel);
     const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),10000);
-    const url=new URL("https://api.duckduckgo.com/");
-    url.searchParams.set("q",query);url.searchParams.set("format","json");
-    url.searchParams.set("no_html","1");url.searchParams.set("skip_disambig","1");
-    function addResult(label, href, description){
-      let link;try{link=new URL(href);if(!["https:","http:"].includes(link.protocol))return false}catch{return false}
-      const item=document.createElement("article");item.style.cssText="padding:16px 0;border-bottom:1px solid #44395f";
-      const header=document.createElement("div");header.style.cssText="display:flex;align-items:center;gap:10px";
-      const logo=document.createElement("img");logo.width=32;logo.height=32;logo.alt="";logo.style.cssText="border-radius:50%;object-fit:contain;background:white;padding:4px";
-      logo.src="https://www.google.com/s2/favicons?domain="+encodeURIComponent(link.hostname)+"&sz=64";
-      logo.onerror=()=>{logo.style.display="none"};
-      const domain=document.createElement("small");domain.textContent=link.hostname;domain.style.color="#b6a8e8";
-      header.append(logo,domain);
-      const title=document.createElement("a");title.href=link.href;title.textContent=label||link.hostname;title.style.cssText="display:block;color:#bca8ff;font-size:20px;text-decoration:none;margin:5px 0";
-      title.onclick=e=>{e.preventDefault();navigate(link.href)};
-      const desc=document.createElement("p");desc.textContent=description||"";item.append(header,title,desc);panel.appendChild(item);return true;
-    }
-    fetch(url.href,{signal:controller.signal}).then(r=>{if(!r.ok)throw Error("Search unavailable");return r.json()}).then(data=>{
-      let count=0;
-      if(data.AbstractURL && data.AbstractText) count+=addResult(data.Heading,data.AbstractURL,data.AbstractText)?1:0;
-      function topics(items){for(const item of items||[]){if(count>=30)break;if(item.Topics)topics(item.Topics);else if(item.FirstURL && item.Text)count+=addResult(item.Text,item.FirstURL,"")?1:0;}}
-      topics(data.RelatedTopics);
-      status.textContent=count?"Respuestas disponibles de DuckDuckGo:":"DuckDuckGo no devolvió respuestas instantáneas para esta búsqueda. Esto no es un buscador web completo.";
-    }).catch(()=>{status.textContent="No se pudo conectar con DuckDuckGo. Revisa tu conexión o inténtalo de nuevo.";}).finally(()=>clearTimeout(timer));
+    const timer=setTimeout(()=>controller.abort(),30000);
+    const api='https://snupo-duckduckgo.onrender.com/api/search?q='+encodeURIComponent(query);
+    fetch(api,{signal:controller.signal}).then(response=>{
+      if(!response.ok)throw Error('Servidor no disponible');
+      return response.json();
+    }).then(data=>{
+      const results=Array.isArray(data.results)?data.results:[];
+      status.textContent=results.length?'Resultados encontrados: '+results.length:'No se encontraron resultados.';
+      results.forEach(result=>{
+        let link;try{link=new URL(result.url);if(!['https:','http:'].includes(link.protocol))return;}catch(e){return;}
+        const item=document.createElement('article');item.style.cssText='padding:18px;margin:14px 0;background:#211b35;border:1px solid #44395f;border-radius:15px';
+        const domain=document.createElement('small');domain.textContent='🌐 '+link.hostname;domain.style.color='#b6a8e8';
+        const title=document.createElement('a');title.href=link.href;title.textContent=result.title||link.hostname;
+        title.style.cssText='display:block;color:#bca8ff;font-size:21px;font-weight:bold;text-decoration:none;margin:8px 0';
+        title.onclick=e=>{e.preventDefault();navigate(link.href)};
+        const description=document.createElement('p');description.textContent=result.description||'';description.style.cssText='color:#c4bdd7;line-height:1.5';
+        item.append(domain,title,description);panel.appendChild(item);
+      });
+    }).catch(()=>{
+      status.textContent='No se pudo conectar con el buscador. Intenta nuevamente.';
+      const retry=document.createElement('button');retry.textContent='🔄 Reintentar';retry.onclick=()=>{panel.remove();showResults(query,tab)};panel.appendChild(retry);
+    }).finally(()=>clearTimeout(timer));
   }
 
   function addTab(){
